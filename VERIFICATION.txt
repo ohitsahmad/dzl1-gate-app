@@ -1,0 +1,61 @@
+DZL1 readonly gate - verification record
+Date (Computer): 2026-12-20T05:27:42+00:00
+javac: javac 17.0.21.1
+java: openjdk version "17.0.21.1" 2026-11-17
+Android SDK/Gradle present before JDK install: no (checked: no javac/java/gradle/sdkmanager/android.jar found)
+APK built: NO - no Android SDK platform/build-tools/Gradle toolchain on this Computer (JDK 17 headless installed only for pure-JVM logic test). MainActivity NOT compiled against android.jar.
+No .ko/payload downloaded. No ko-syms generated. No install/run/phone test. No runtime TASK_ALLOC_BYTES measurement.
+
+--- GateLogic JVM test (sh tools/compile_test.sh) ---
+PASS exact+this-build: identityPass
+PASS exact+this-build: verdictPass (bundled)
+PASS exact+this-build: completeness fails
+PASS exact+this-build: STOP incomplete
+PASS missing lists profile
+PASS missing lists ko-syms
+PASS missing lists .ko
+PASS wrong incremental: STOP identity
+PASS null kernel: STOP identity
+PASS wrong patch: STOP identity
+PASS other model SM-A075M: STOP identity
+PASS mismatched verdict kernel: STOP verdict
+PASS verdict not vulnerable: STOP verdict
+PASS all present (logic only): pass, still not root-proven
+PASS static findings mention 99491 limits
+PASS try-root text says not readonly
+RESULT passed=16 failed=0
+
+--- Source check (python3 tools/verify/check_source.py) ---
+PASS manifest parses as XML
+PASS manifest has NO uses-permission element
+PASS manifest queries kernelsu manager package
+PASS layout parses as XML
+PASS try-root button disabled in layout
+PASS try-root button labeled DISABLED
+PASS GateLogic contains: SM-A075F
+PASS GateLogic contains: A075FXXS8DZL1
+PASS GateLogic contains: 6.12.69-android16-6-abA075FXXS8DZL1-4k
+PASS GateLogic contains: 2026-11-05
+PASS GateLogic contains: ko-syms-6.12.69-android16-6-abA075FXXS8DZL1-4k.t
+PASS GateLogic contains: c2ea374da7456e9b5a413edd4c1b773ccb62ee5939d2887f
+PASS GateLogic contains: CVE-2026-98260
+PASS GateLogic contains: CVE-2026-99491
+PASS GateLogic contains: /dev/uhid
+PASS GateLogic contains: NOT be readonly
+PASS GateLogic contains: panic/reboot
+PASS GateLogic contains: 0x1f556c
+PASS GateLogic contains: 0xdca90
+PASS MainActivity contains: getPackageInfo
+PASS MainActivity contains: Os.uname
+PASS MainActivity contains: setEnabled(false)
+PASS no forbidden token: ProcessBuilder(
+PASS no forbidden token: .exec(
+PASS no forbidden token: loadLibrary
+PASS no forbidden token: System.load(
+PASS no forbidden token: "/system/bin/su"
+PASS no forbidden token: "/system/xbin/su"
+PASS no forbidden token: chmod
+PASS no forbidden token: insmod
+PASS no forbidden token: setEnabled(true)
+PASS no bundled .ko/profile/ko-syms assets shipped
+RESULT fails=0
