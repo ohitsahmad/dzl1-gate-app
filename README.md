@@ -1,114 +1,103 @@
-# DZL1 Readonly Gate (SM-A075F) — source only, no APK built here
+# DZL1 Read-Only Gate Checker
 
-Approved step implemented here: **build the readonly gate app source project**.
-Nothing was installed or run on a phone. No `.ko` or payload was downloaded.
-No ko-syms was generated. No runtime slab measurement, payload build, or
-phone test was done. Those each still need separate explicit approval.
+[![Build APK](https://github.com/ohitsahmad/dzl1-gate-checker/actions/workflows/build-apk.yml/badge.svg)](https://github.com/ohitsahmad/dzl1-gate-checker/actions/workflows/build-apk.yml)
 
-## Flow (in this order, stop at the first failure)
+A read-only Android checker for the Samsung Galaxy A07 (SM-A075F) on build `A075FXXS8DZL1` — it verifies the exact device/build/kernel first, then checks bundled prerequisites, and stops instead of guessing when anything is missing or mismatched.
 
-1. Exact identity: model `SM-A075F`, incremental `A075FXXS8DZL1`,
-   kernel uname release `6.12.69-android16-6-abA075FXXS8DZL1-4k`,
-   security patch `2026-11-05`. Any mismatch/unreadable = STOP.
-2. Bundled exact-kernel vulnerability verdict for CVE-2026-98260 on that
-   exact kernel release. Missing/mismatched/not-vulnerable = STOP.
-   Important limit: the app cannot prove vulnerability presence on-device
-   by itself. This step only gates on identity plus the bundled off-device
-   static verdict compiled into the app as data.
-3. Prerequisite completeness: bundled profile, bundled ko-syms, and the
-   exact `.ko` with verified SHA256. Any missing/mismatched = STOP/incomplete.
+## What it does
 
-Correct result for this build: **STOP - incomplete prerequisites**, listing
-the missing profile, ko-syms, and exact `.ko` hash. That is by design,
-because downloading the `.ko` / generating ko-syms was not approved here.
+The app runs a short gate, in order, and stops at the first failure:
 
-## What the app does / does not do
+1. **Exact identity check** — model `SM-A075F`, incremental build `A075FXXS8DZL1`, kernel release `6.12.69-android16-6-abA075FXXS8DZL1-4k`, and security patch `2026-11-05`. Any mismatch or unreadable value is a STOP.
+2. **Bundled CVE-2026-98260 verdict** — checks the bundled off-device static verdict for that exact kernel release. A missing, mismatched, or not-vulnerable verdict is a STOP.
+3. **Prerequisite completeness** — checks for a bundled exact-kernel profile, bundled ko-syms, and the exact `.ko` with a verified SHA-256. Anything missing or mismatched is a STOP.
 
-Does: read Build fields and uname (readonly), check whether the
-`me.weishu.kernelsu` manager package is detectable via a package query,
-check the bundled completeness items in assets (none are bundled here),
-then show the verdict and the off-device static findings as information.
+It also shows the off-device static findings as information (including the secondary CVE-2026-99491 notes) so the verdict can be read in context.
 
-Does not: request any permission (manifest declares none), use the network,
-write files, attempt elevation/root, load any module/native library, edit
-kernel files or partitions, or enable a try-root action. The try-root
-button is disabled in the layout and in code.
+## What it does not do
 
-Already-root: reported as unknown. An unprivileged app cannot prove live
-root, and this app does not try. Manager presence is not proof of live root.
+This project is intentionally read-only:
 
-Try-root (future, not in this build): would NOT be readonly. It would patch
-live kernel RAM and/or load a `.ko` for the current boot, with no on-disk
-kernel-file edits, can panic/reboot, and needs separate explicit approval
-plus a complete ko-syms/candidate profile. Never run it while prerequisites
-are missing.
+- No Android permissions are declared, and there is no network use.
+- No files are written, nothing is elevated, and no native library or kernel module is loaded.
+- The try-root button is **disabled** in the layout and in code. A future try-root step would not be read-only and is not part of this build.
+- No `.ko`, payload, profile, or ko-syms asset is included in this repository or in the built APK.
+- It does **not** prove vulnerability presence on-device. Step 2 only gates on the exact identity plus a bundled off-device static verdict compiled into the app as data.
+- Manager-package detection is informational only; package visibility can hide it, and an unprivileged app cannot prove live root.
 
-## Static findings shown in-app (information only)
+## Current status
 
-CVE-2026-98260 on exact DZL1: fix/backport absent and vulnerable ordering
-present in the off-device boot.img analysis (no `posixtimer_exec`;
-`begin_new_exec` ordering; `posix_cpu_timer_del` queued-timer path), with
-derived offsets already reported in `GateLogic.staticFindings()`.
-CVE-2026-99491: wacom/uhid static prerequisites present and fix markers
-absent, but live shell (uid 2000) `/dev/uhid` reachability under SELinux
-Enforcing remains unproven. The app cannot re-derive ordering/offsets or
-prove fix status on-device (kallsyms is zeroed for the app domain and BTF
-has layout, not function bodies) and cannot prove rootability.
-`TASK_ALLOC_BYTES` runtime size has not been measured.
+> **STOP — incomplete prerequisites**
 
-No other device/model success counts as DZL1 proof. Exact model, build,
-kernel, and patch only.
+For the current build, the exact-kernel profile, ko-syms, and exact `.ko` are missing, so the correct verdict is `STOP - incomplete prerequisites`. That stop is by design: this repository does not download a `.ko`, generate ko-syms, measure runtime slab sizes, build a payload, try root, or test anything on a phone.
 
-## Code map
+## Build locally
 
-- `GateLogic.java` — pure-JVM gate decisions + bundled verdict + findings text.
-- `MainActivity.java` — readonly Android reads (Build, uname, package query,
-  asset presence/hash) and display. Try-root stays disabled.
-- `AndroidManifest.xml` — no permissions; `<queries>` only for the manager package.
-- `tools/verify/GateLogicTest.java` — plain-JVM tests for the gate logic.
-- `tools/verify/check_source.py` — XML/forbidden-API/completeness source checks.
+Prerequisites:
 
-## Verify without an Android SDK (JDK 17 only)
+- JDK 17
+- Android SDK platform 35 and build-tools 35.0.0
+- Gradle 8.7 (or Android Studio with the same SDK)
 
 ```sh
-sh tools/compile_test.sh          # compiles GateLogic + runs 16 logic tests
-python3 tools/verify/check_source.py
-```
+git clone https://github.com/ohitsahmad/dzl1-gate-checker.git
+cd dzl1-gate-checker
 
-## Build an APK (needs a real Android toolchain; not done on this Computer)
+# Only if gradlew / gradle-wrapper.jar are absent:
+gradle wrapper --gradle-version 8.7
 
-This Computer had no Java/Gradle/Android SDK initially. A JDK 17 headless
-was installed only to compile/run the pure-JVM logic tests above. No
-Android SDK platform/build-tools or Gradle/AGP toolchain was available
-here, so no APK was built in this step and `MainActivity` was not compiled
-against android.jar. On a machine with JDK 17 + Android SDK 35 + Gradle 8.7:
-
-```sh
-gradle wrapper --gradle-version 8.7   # only if gradlew/gradle-wrapper.jar is absent
 ./gradlew assembleDebug
-# output: app/build/outputs/apk/debug/app-debug.apk
+# Output: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Or open the folder in Android Studio and run the `app` configuration.
-Building an APK here would still not approve installing/running it on the phone.
+You can also open the folder in Android Studio and build the `app` configuration. The app has no runtime dependencies beyond the Android platform.
 
-## Still needs separate explicit approval
+Building an APK only produces the debug APK — it does not install or run anything on a device.
 
-1. Download `lkm-aarch64-android16-6.12_kernelsu.ko` (diabl0w samsung-v2.2),
-   verify its SHA256 `c2ea374da7456e9b5a413edd4c1b773ccb62ee5939d2887ff467359576337533`,
-   and generate ko-syms for the exact DZL1 kernel.
-2. Complete the exact-kernel profile (including runtime `TASK_ALLOC_BYTES`).
-3. Bundle profile/ko-syms/.ko into the app and re-check completeness.
-4. Install/run this gate app on the A07.
-5. Any payload build or phone test (first run can panic/reboot).
+## CI build (GitHub Actions)
 
-## GitHub Actions build
+Pushing to `main`, or running the workflow manually, executes `.github/workflows/build-apk.yml`:
 
-Pushing to `main` (or manual dispatch) runs `.github/workflows/build-apk.yml`:
-JDK 17 + Android SDK 35 + Gradle 8.7, runs the pure-JVM tests above, then
-`./gradlew assembleDebug`. The artifact is named `dzl1-gate-debug-apk`
-containing `app-debug.apk`.
+1. Sets up JDK 17 and Android SDK 35 / build-tools 35.0.0.
+2. Runs the pure-JVM gate tests and the source checks.
+3. Builds with `./gradlew assembleDebug`.
+4. Uploads the APK as the `dzl1-gate-debug-apk` artifact.
 
-This CI build still does not download any `.ko`, generate ko-syms, try root,
-or install/run anything on a phone. Installing/testing the APK on the A07
-still needs separate explicit approval.
+To get the APK from CI: open the [Actions](https://github.com/ohitsahmad/dzl1-gate-checker/actions) tab, open the latest successful **Build APK** run, scroll to **Artifacts**, download `dzl1-gate-debug-apk`, and unzip it to find `app-debug.apk`.
+
+## Tests
+
+Without an Android SDK, only a JDK 17+ is needed for the gate-logic tests:
+
+```sh
+sh tools/compile_test.sh            # GateLogic tests: 16/16
+python3 tools/verify/check_source.py  # source checks (permissions, disabled try-root, no bundled assets, ...)
+```
+
+CI runs both checks before building the APK.
+
+## Project structure
+
+```text
+app/src/main/java/com/ahmad/dzl1gate/
+  GateLogic.java      Pure-JVM gate decisions, bundled verdict, and findings text
+  MainActivity.java   Read-only Android reads (Build, uname, package query, asset presence/hash) and display
+app/src/main/AndroidManifest.xml   No permissions; queries only the KernelSU manager package
+app/src/main/res/                  Layout and strings
+tools/verify/GateLogicTest.java    Plain-JVM tests for the gate logic
+tools/verify/check_source.py       Source checks for the read-only guarantees
+tools/compile_test.sh              Compile + run the gate-logic tests
+.github/workflows/build-apk.yml    GitHub Actions APK build
+VERIFICATION.txt                   Notes from the original source verification
+```
+
+## Limitations and responsible use
+
+- The gate is hardcoded to one exact device/build/kernel/patch combination. Success or failure on any other model, build, or kernel proves nothing about this one, and vice versa.
+- The bundled CVE-2026-98260 verdict comes from off-device static analysis of the exact DZL1 kernel image. The app cannot re-derive kernel ordering/offsets on-device and cannot prove that a device is rootable.
+- Runtime values such as `TASK_ALLOC_BYTES` have not been measured, and live reachability questions (for example for CVE-2026-99491 under SELinux Enforcing) remain unproven.
+- Use this only on a device you own and are authorised to inspect. Kernel-exploitation work can panic or reboot a device; treat any future non-read-only step as a separate, explicitly approved undertaking.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 ohitsahmad.
